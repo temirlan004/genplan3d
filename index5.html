@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>3D Генплан Pro</title>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+
+<style>
+body { margin:0; overflow:hidden; font-family:Arial; background:#111; }
+
+#canvas-container { width:100vw; height:100vh; }
+
+.ui {
+    position:absolute;
+    top:15px; left:15px;
+    background:rgba(0,0,0,0.75);
+    color:#fff;
+    padding:12px;
+    border-radius:10px;
+    width:260px;
+}
+
+#infoPanel {
+    position:absolute;
+    right:15px;
+    top:15px;
+    width:220px;
+    background:rgba(0,0,0,0.75);
+    padding:12px;
+    border-radius:10px;
+    color:#fff;
+}
+
+button {
+    margin-top:10px;
+    width:100%;
+    padding:8px;
+    cursor:pointer;
+}
+
+#minimap {
+    position:absolute;
+    bottom:15px;
+    right:15px;
+    width:160px;
+    height:160px;
+    background:#222;
+    border:1px solid #444;
+}
+</style>
+</head>
+
+<body>
+
+<div id="canvas-container"></div>
+
+<div class="ui">
+    <b>3D Генплан Pro</b>
+    <button onclick="toggleDayNight()">🌙 / ☀️ День-Ночь</button>
+</div>
+
+<div id="infoPanel">
+    <b>Объект:</b>
+    <div id="objName">—</div>
+    <div id="objDesc">Кликни по объекту</div>
+</div>
+
+<canvas id="minimap"></canvas>
+
+<script>
+const container = document.getElementById("canvas-container");
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x1e222b);
+
+const camera = new THREE.PerspectiveCamera(45, innerWidth/innerHeight, 0.1, 1000);
+camera.position.set(35,30,45);
+
+const renderer = new THREE.WebGLRenderer({antialias:true});
+renderer.setSize(innerWidth, innerHeight);
+container.appendChild(renderer.domElement);
+
+const controls = new THREE.OrbitControls(camera, renderer.domElement);
+
+// LIGHT
+let sunLight = new THREE.DirectionalLight(0xfff2d6, 1);
+sunLight.position.set(40,40,20);
+scene.add(sunLight);
+
+let ambient = new THREE.AmbientLight(0xffffff, 0.4);
+scene.add(ambient);
+
+// GROUND
+const ground = new THREE.Mesh(
+    new THREE.BoxGeometry(18,0.2,40),
+    new THREE.MeshStandardMaterial({color:0x3d4f3a})
+);
+scene.add(ground);
+
+// OBJECT STORE
+const objects = [];
+
+function addObject(mesh, name, desc){
+    mesh.userData = {name, desc};
+    objects.push(mesh);
+    scene.add(mesh);
+}
+
+// HOUSE
+const house = new THREE.Mesh(
+    new THREE.BoxGeometry(10,4,10),
+    new THREE.MeshStandardMaterial({color:0xe8e2d6})
+);
+house.position.set(0,2,-5);
+addObject(house,"Дом","Главный дом, Japandi стиль");
+
+// GARAGE
+const garage = new THREE.Mesh(
+    new THREE.BoxGeometry(6,3,6),
+    new THREE.MeshStandardMaterial({color:0x333})
+);
+garage.position.set(-6,1.5,5);
+addObject(garage,"Гараж","На 2 машины");
+
+// BANYA
+const banya = new THREE.Mesh(
+    new THREE.BoxGeometry(4,2.5,5),
+    new THREE.MeshStandardMaterial({color:0x8b5a2b})
+);
+banya.position.set(6,1.2,-10);
+addObject(banya,"Баня","Зона отдыха");
+
+// BBQ
+const bbq = new THREE.Mesh(
+    new THREE.BoxGeometry(4,1,4),
+    new THREE.MeshStandardMaterial({color:0x556b55})
+);
+bbq.position.set(-5,0.5,-10);
+addObject(bbq,"BBQ зона","Беседка");
+
+// RAYCAST
+const raycaster = new THREE.Raycaster();
+const mouse = new THREE.Vector2();
+
+window.addEventListener("click",(e)=>{
+    mouse.x = (e.clientX / innerWidth)*2-1;
+    mouse.y = -(e.clientY / innerHeight)*2+1;
+
+    raycaster.setFromCamera(mouse,camera);
+    const hits = raycaster.intersectObjects(objects);
+
+    if(hits.length){
+        const o = hits[0].object;
+        document.getElementById("objName").innerText = o.userData.name;
+        document.getElementById("objDesc").innerText = o.userData.desc;
+    }
+});
+
+// DAY NIGHT
+let isNight = false;
+function toggleDayNight(){
+    isNight = !isNight;
+
+    if(isNight){
+        scene.background = new THREE.Color(0x05070f);
+        sunLight.intensity = 0.2;
+        ambient.intensity = 0.15;
+    } else {
+        scene.background = new THREE.Color(0x1e222b);
+        sunLight.intensity = 1;
+        ambient.intensity = 0.4;
+    }
+}
+
+// MINIMAP
+const mini = document.getElementById("minimap");
+const ctx = mini.getContext("2d");
+
+function drawMinimap(){
+    ctx.fillStyle="#111";
+    ctx.fillRect(0,0,160,160);
+
+    ctx.fillStyle="green";
+    ctx.fillRect(60,40,40,80);
+
+    ctx.fillStyle="gray";
+    ctx.fillRect(20,90,25,25);
+
+    ctx.fillStyle="brown";
+    ctx.fillRect(100,20,30,30);
+}
+
+// LOOP
+function animate(){
+    requestAnimationFrame(animate);
+    controls.update();
+    renderer.render(scene,camera);
+    drawMinimap();
+}
+animate();
+
+window.addEventListener("resize",()=>{
+    camera.aspect = innerWidth/innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(innerWidth,innerHeight);
+});
+</script>
+
+</body>
+</html>
